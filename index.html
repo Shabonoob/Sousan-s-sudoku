@@ -1,0 +1,1874 @@
+<!doctype html>
+<html lang="ja" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="4つの難易度と論理ヒントで遊べる数独。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f7fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101827" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="数独">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<title>数独</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f7fc; --paper: #fff; --ink: #19253a; --muted: #52627a;
+  --line: #d1dbe8; --rule: #3b506d; --panel: #eaf0f9;
+  --accent: #1254a9; --primary: #185fca; --on-primary: #fff;
+  --peer: #edf5ff; --match: #cce3fc; --selected: #a9d4ff;
+  --error: #a01c38; --error-fill: #fbe9ef; --note: #405570;
+  --hint: #754800; --hint-fill: #fff4cc; --shadow: #26385918;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101827; --paper: #182435; --ink: #edf4ff; --muted: #a9bbd3;
+  --line: #40506a; --rule: #9caeca; --panel: #202f45;
+  --accent: #9ac8ff; --primary: #9ac8ff; --on-primary: #102335;
+  --peer: #1c3652; --match: #253f60; --selected: #284e77;
+  --error: #ffabb7; --error-fill: #492c3d; --note: #b4c6e0;
+  --hint: #ffda83; --hint-fill: #423617; --shadow: #060b1700;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --bg: #101827; --paper: #182435; --ink: #edf4ff; --muted: #a9bbd3;
+    --line: #40506a; --rule: #9caeca; --panel: #202f45;
+    --accent: #9ac8ff; --primary: #9ac8ff; --on-primary: #102335;
+    --peer: #1c3652; --match: #253f60; --selected: #284e77;
+    --error: #ffabb7; --error-fill: #492c3d; --note: #b4c6e0;
+    --hint: #ffda83; --hint-fill: #423617; --shadow: #060b1700;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+button, select {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+svg.icon { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.shell {
+  width: min(100%, 514px);
+  margin-inline: auto;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.masthead { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; padding-block: 2px 9px; }
+.masthead h1 { margin: 0; text-align: center; font-size: 1.26rem; letter-spacing: .14em; }
+.masthead h1:focus { outline: none; }
+.square, .action, .number, .time {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.square { width: 44px; height: 44px; display: grid; place-items: center; }
+.square:disabled, .action:disabled { opacity: .48; }
+.masthead .square:disabled { visibility: hidden; }
+.status {
+  height: 44px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.18fr;
+  gap: 8px;
+  align-items: stretch;
+  margin-bottom: 8px;
+}
+.readout {
+  display: flex;
+  gap: 4px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0 8px;
+  line-height: 1;
+}
+.readout small { color: var(--muted); font-size: .73rem; font-weight: 650; }
+.readout strong { font-size: .94rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.level strong { color: var(--accent); }
+.time {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 8px;
+  font-size: .93rem;
+  font-weight: 670;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.time .icon { width: 16px; height: 16px; color: var(--accent); }
+.time:disabled .icon { visibility: hidden; }
+.board-frame {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--rule);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+.board { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)); }
+.row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); min-height: 0; }
+.cell {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--accent);
+  font-size: clamp(1.04rem, 5.8vw, 1.85rem);
+  font-size: clamp(.93rem, 5.9cqi, 1.86rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  font-weight: 550;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cell:nth-child(3n):not(:last-child) { border-right: 2px solid var(--rule); }
+.row:nth-child(3n):not(:last-child) .cell { border-bottom: 2px solid var(--rule); }
+.cell:last-child { border-right: 0; }
+.row:last-child .cell { border-bottom: 0; }
+.cell.given { color: var(--ink); font-weight: 740; }
+.cell.peer { background: var(--peer); }
+.cell.match { background: var(--match); }
+.cell.hint-unit { background: var(--hint-fill); }
+.cell.duplicate, .cell.error { color: var(--error); background: var(--error-fill); }
+.cell.duplicate .value { text-decoration: underline dotted; text-underline-offset: .14em; }
+.cell.error .value { text-decoration: underline solid; text-underline-offset: .14em; }
+.cell.selected { background: var(--selected); }
+.cell.selected::after, .cell:focus-visible::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  content: "";
+}
+.cell:focus-visible { outline: none; }
+.cell.duplicate.selected::after, .cell.error.selected::after { border-color: var(--error); }
+.cell.hint-source::before, .cell.hint-result::before {
+  position: absolute;
+  z-index: 1;
+  left: 1px;
+  top: 1px;
+  width: 6px;
+  height: 6px;
+  background: var(--hint);
+  border-radius: 1px;
+  content: "";
+}
+.cell.hint-result::before { inset: 1px; width: auto; height: auto; background: none; border: 1px dashed var(--hint); pointer-events: none; }
+.pencils {
+  position: absolute;
+  inset: 1px;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  align-items: center;
+  text-align: center;
+  color: var(--note);
+  font-weight: 650;
+  font-size: clamp(.43rem, 2.5vw, .75rem);
+  font-size: clamp(.43rem, 2.65cqi, .8rem);
+  pointer-events: none;
+}
+.pencils .clue { color: var(--hint); font-weight: 850; }
+.pencils .elimination { color: var(--error); text-decoration: line-through; font-weight: 850; }
+.pencils .absent { opacity: 0; }
+.actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 9px 0 8px; }
+.action { position: relative; min-height: 49px; padding: 4px; display: grid; justify-items: center; align-content: center; gap: 2px; color: var(--muted); font-size: .75rem; font-weight: 680; line-height: 1.12; }
+.action .icon { color: var(--accent); }
+.action[aria-pressed="true"], .number[aria-pressed="true"] { background: var(--match); border-color: var(--accent); color: var(--ink); }
+.mode-indicator {
+  border-radius: 4px;
+  padding: 2px 3px;
+  background: var(--panel);
+  font-size: .59rem;
+  font-weight: 790;
+  letter-spacing: .02em;
+}
+.mode-indicator.on { color: var(--on-primary); background: var(--primary); }
+.keypad { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.number {
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 0;
+  color: var(--accent);
+  font-size: clamp(1.15rem, 6.8vw, 1.8rem);
+  line-height: 1;
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+}
+.number small { font-size: .65rem; margin-top: 4px; color: var(--muted); }
+.number:disabled { color: var(--muted); background: var(--panel); }
+.number.finished { opacity: .63; }
+.footer { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; margin-top: 9px; }
+.button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 8px 11px;
+  font-size: .87rem;
+  font-weight: 690;
+}
+.button.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.button:disabled { opacity: .48; }
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: var(--panel);
+  text-align: center;
+}
+.overlay h2, .home h2, .hint-panel h2, dialog h2 { margin: 0; font-size: 1.16rem; }
+.overlay p { margin: 8px 0 14px; color: var(--muted); font-size: .91rem; line-height: 1.45; }
+.overlay .choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.overlay .choice .button { flex: 0 1 auto; }
+.home { padding-top: 7px; }
+.home > .button { width: 100%; margin-bottom: 8px; }
+.home .panel, .hint-panel {
+  margin-top: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 14px;
+}
+.stats-tabs { display: grid; margin-top: 10px; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.stats-tabs .button { min-width: 0; padding-inline: 1px; font-size: .73rem; }
+.stats-tabs .button[aria-pressed="true"] { background: var(--match); border-color: var(--accent); }
+.stats-list { margin: 12px 0 0; }
+.stats-list div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .87rem; }
+.stats-list div:last-child { border: 0; }
+.stats-list dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.record-list { margin: 8px 0 0; padding-left: 1.25em; color: var(--muted); font-size: .8rem; line-height: 1.55; }
+.home h3 { margin: 13px 0 0; font-size: .92rem; }
+.hint-panel { scroll-margin: 10px; }
+.hint-panel h2 { font-size: 1rem; }
+.hint-panel h2:focus { outline: none; }
+.hint-panel p { margin: 7px 0; font-size: .87rem; line-height: 1.58; overflow-wrap: anywhere; }
+.hint-panel .meta { color: var(--muted); font-size: .78rem; }
+.hint-panel .choice { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 7px; }
+.notice { color: var(--error); font-size: .82rem; line-height: 1.5; margin: 6px 0 0; }
+.sr-only {
+  width: 1px; height: 1px; padding: 0; margin: -1px; position: absolute;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+dialog {
+  width: min(calc(100% - 28px), 430px);
+  max-height: min(90vh, calc(100% - 25px));
+  max-height: min(90svh, calc(100% - 25px));
+  padding: 17px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overscroll-behavior: contain;
+}
+dialog::backdrop { background: #101827a6; }
+dialog .intro, .setting-note { font-size: .81rem; line-height: 1.53; color: var(--muted); }
+.dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-top: 13px; }
+.settings-group { border: 0; margin: 12px 0; padding: 0; min-width: 0; }
+.settings-group legend { padding: 0; color: var(--muted); font-size: .81rem; font-weight: 700; }
+.setting {
+  display: flex;
+  min-height: 44px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: .88rem;
+}
+.setting select, #stats-mode {
+  max-width: 62%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  padding: 5px 6px;
+  min-height: 36px;
+  font-size: .84rem;
+}
+.setting input { width: 20px; height: 20px; accent-color: var(--accent); }
+.setting-note { margin: 6px 0 0; }
+.level-options { display: grid; gap: 7px; }
+.level-options .button { display: flex; justify-content: space-between; align-items: center; text-align: left; min-height: 47px; gap: 8px; }
+.level-options .button span { font-size: .74rem; color: var(--muted); font-weight: 560; }
+@media (min-width: 590px) { .shell { padding-top: max(25px, env(safe-area-inset-top)); } }
+@media (max-width: 355px) { .shell { padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); } .keypad { gap: 2px; } .number { border-radius: 7px; } }
+@media (max-height: 690px) and (max-width: 500px) {
+  .shell { padding-top: max(3px, env(safe-area-inset-top)); padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+  .masthead { padding-bottom: 4px; }
+  .status { margin-bottom: 5px; }
+  .actions { margin: 6px 0; }
+  .action { min-height: 44px; }
+  .number { min-height: 46px; }
+  .footer { margin-top: 6px; }
+}
+@media (max-height: 590px) and (max-width: 355px) {
+  .masthead { padding-block: 0 2px; }
+  .actions { margin-block: 4px; }
+  .footer { margin-top: 4px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6M8 12h12"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.6" fill="var(--paper)"/><circle cx="15" cy="17" r="2.6" fill="var(--paper)"/></symbol>
+  <symbol id="icon-undo" viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 10"/></symbol>
+  <symbol id="icon-erase" viewBox="0 0 24 24"><path d="m8 19-4-4a2 2 0 0 1 0-3l7-7a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-5 5H8Zm-.5-9.5 9 9M14 19h7"/></symbol>
+  <symbol id="icon-notes" viewBox="0 0 24 24"><path d="m6 14 9.8-9.8 4 4L10 18l-5 1zM13.8 6.2l4 4"/></symbol>
+  <symbol id="icon-hint" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4m-5-6v-1a5 5 0 1 1 6 0v1"/></symbol>
+  <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+</svg>
+<main class="shell" id="app">
+  <header class="masthead">
+    <button type="button" class="square" id="back" aria-label="メニューに戻る"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button>
+    <h1 id="page-title" tabindex="-1">数独</h1>
+    <button type="button" class="square" id="settings" aria-label="設定"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></button>
+  </header>
+
+  <section id="game-screen" aria-label="プレイ">
+    <div class="status">
+      <div class="readout level"><small>難易度</small><strong id="level">—</strong></div>
+      <div class="readout" id="mistake-wrap"><small>ミス</small><strong id="mistakes">0</strong></div>
+      <button type="button" class="time" id="timer" aria-label="一時停止" style="grid-column:3">
+        <span id="clock">00:00</span><svg class="icon" aria-hidden="true"><use id="clock-icon" href="#icon-pause"/></svg>
+      </button>
+    </div>
+    <div class="board-frame">
+      <div class="board" id="board" role="grid" aria-label="数独盤面" aria-rowcount="9" aria-colcount="9" hidden></div>
+      <section id="board-overlay" class="overlay" aria-label="ゲーム状況" hidden>
+        <div>
+          <h2 id="overlay-title" tabindex="-1"></h2>
+          <p id="overlay-text"></p>
+          <div class="choice" id="overlay-actions"></div>
+        </div>
+      </section>
+    </div>
+    <div class="actions" aria-label="プレイ補助">
+      <button type="button" class="action" id="undo"><svg class="icon" aria-hidden="true"><use href="#icon-undo"/></svg><span>Undo</span></button>
+      <button type="button" class="action" id="erase"><svg class="icon" aria-hidden="true"><use href="#icon-erase"/></svg><span>Erase</span></button>
+      <button type="button" class="action" id="notes" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-notes"/></svg><span>Notes <span id="notes-status" class="mode-indicator">OFF</span></span></button>
+      <button type="button" class="action" id="hint" aria-expanded="false" aria-controls="hint-panel"><svg class="icon" aria-hidden="true"><use href="#icon-hint"/></svg><span>Hint</span></button>
+    </div>
+    <div class="keypad" id="keypad" role="group" aria-label="数字入力"></div>
+    <div class="footer">
+      <button type="button" class="button" id="auto-notes">Auto Notes</button>
+      <button type="button" class="button primary" id="new-game">New Game</button>
+    </div>
+    <section class="hint-panel" id="hint-panel" aria-label="論理ヒント" hidden></section>
+  </section>
+
+  <section class="home" id="home-screen" aria-label="メニュー" hidden>
+    <button type="button" class="button primary" id="resume">ゲームに戻る</button>
+    <button type="button" class="button" id="home-new">New Game</button>
+    <div class="panel">
+      <h2>プレイ記録</h2>
+      <div class="stats-tabs" id="stats-tabs" role="group" aria-label="記録の難易度"></div>
+      <label class="setting" for="stats-mode">ミス判定で絞り込む
+        <select id="stats-mode">
+          <option value="all">すべて</option><option value="unlimited">Unlimited</option>
+          <option value="three">3 Mistakes</option><option value="none">No Check</option>
+          <option value="mixed">途中変更あり</option>
+        </select>
+      </label>
+      <dl class="stats-list" id="stats-list"></dl>
+      <h3>最近のプレイ</h3>
+      <ul class="record-list" id="recent-records"></ul>
+    </div>
+  </section>
+  <p class="notice" id="storage-notice" role="status" hidden></p>
+  <div class="sr-only" id="announcement" role="status" aria-live="polite" aria-atomic="true"></div>
+</main>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form method="dialog">
+    <h2 id="settings-title">設定</h2>
+    <fieldset class="settings-group">
+      <legend>ゲーム</legend>
+      <label class="setting">数字の入力順<select id="input-pref"><option value="cell">マス優先</option><option value="digit">数字優先</option></select></label>
+      <label class="setting">ミス判定<select id="mistake-pref"><option value="unlimited">Unlimited</option><option value="three">3 Mistakes</option><option value="none">No Check</option></select></label>
+      <p class="setting-note">プレイ中の変更は記録に残ります。3 Mistakes に切り替えた時点で3ミス以上の場合はゲーム終了です。</p>
+      <label class="setting">候補を自動削除<input type="checkbox" data-pref="prune"></label>
+      <p class="setting-note">Unlimited と 3 Mistakes で正しい数字を入れた際に働きます。</p>
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>表示</legend>
+      <label class="setting">テーマ<select id="theme-pref"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label class="setting">同じ行<input type="checkbox" data-pref="row"></label>
+      <label class="setting">同じ列<input type="checkbox" data-pref="col"></label>
+      <label class="setting">同じブロック<input type="checkbox" data-pref="box"></label>
+      <label class="setting">同じ数字<input type="checkbox" data-pref="equal"></label>
+      <label class="setting">重複の強調<input type="checkbox" data-pref="duplicate"></label>
+      <label class="setting">誤入力の強調<input type="checkbox" data-pref="wrong"></label>
+    </fieldset>
+    <p id="pwa-status" class="setting-note" role="status">オフライン起動を準備中です。</p>
+    <div class="dialog-footer"><button class="button primary" id="close-settings">閉じる</button></div>
+  </form>
+</dialog>
+<dialog id="new-dialog" aria-labelledby="new-title">
+  <form method="dialog">
+    <h2 id="new-title">難易度を選ぶ</h2>
+    <p class="intro" id="new-intro">選んだ難易度で問題を生成します。</p>
+    <div class="level-options" id="level-options"></div>
+    <div class="dialog-footer"><button class="button">キャンセル</button></div>
+  </form>
+</dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p class="intro" id="confirm-text"></p>
+    <div class="dialog-footer">
+      <button class="button" id="confirm-no" value="cancel" autofocus>キャンセル</button>
+      <button class="button primary" id="confirm-yes" value="yes"></button>
+    </div>
+  </form>
+</dialog>
+<script id="sudoku-engine">
+/* The same engine runs in the page, in the generator Worker and in the tests. */
+function createSudokuEngine() {
+  'use strict';
+
+  const FULL = 511;
+  const DIGITS = Array.from({length: 9}, (_, i) => i + 1);
+  const CELLS = Array.from({length: 81}, (_, i) => i);
+  const ROW = CELLS.map(i => Math.floor(i / 9));
+  const COL = CELLS.map(i => i % 9);
+  const BOX = CELLS.map(i => 3 * Math.floor(ROW[i] / 3) + Math.floor(COL[i] / 3));
+  const UNITS = [ROW, COL, BOX].flatMap(groups => DIGITS.map(n => CELLS.filter(i => groups[i] === n - 1)));
+  const UNIT_INDEX = CELLS.map(i => [ROW[i], 9 + COL[i], 18 + BOX[i]]);
+  const PEERS = UNIT_INDEX.map(units => [...new Set(units.flatMap(u => UNITS[u]))]);
+  PEERS.forEach((peers, i) => peers.splice(peers.indexOf(i), 1));
+  const SEES = PEERS.map(peers => Uint8Array.from(CELLS, i => Number(peers.includes(i))));
+  const bit = n => 1 << (n - 1);
+  const digit = mask => 32 - Math.clz32(mask);
+  const SIZE = new Uint8Array(512);
+  for (let i = 1; i < SIZE.length; i++) SIZE[i] = SIZE[i >> 1] + (i & 1);
+  const LEVELS = ['Easy', 'Medium', 'Hard', 'Extreme'];
+  const MIN_SCORE = [0, 52, 64, 80];
+  const LIMIT_MS = 10000;
+  const LIMIT_ATTEMPTS = 220;
+  const coord = i => `${ROW[i] + 1}行${COL[i] + 1}列`;
+  const unitName = u => u < 9 ? `${u + 1}行目` : u < 18 ? `${u - 8}列目` : `左上から${u - 17}番目のブロック`;
+  const digitsIn = mask => DIGITS.filter(n => mask & bit(n));
+  const techniques = {
+    nakedSingle: ['Naked Single（唯一の候補）', 0, 1],
+    hiddenSingle: ['Hidden Single（唯一の置き場所）', 0, 2],
+    locked: ['Locked Candidates（候補の固まり）', 1, 4],
+    nakedPair: ['Naked Pair（裸のペア）', 1, 5],
+    hiddenPair: ['Hidden Pair（隠れペア）', 2, 7],
+    nakedTriple: ['Naked Triple（裸のトリプル）', 2, 8],
+    hiddenTriple: ['Hidden Triple（隠れトリプル）', 2, 9],
+    xWing: ['X-Wing', 2, 10],
+    xyWing: ['XY-Wing', 3, 12],
+    swordfish: ['Swordfish', 3, 14],
+    chain: ['交互推論チェーン（AIC）', 3, 18]
+  };
+
+  function masksFor(board) {
+    const masks = new Uint16Array(27);
+    let duplicate = false;
+    for (const i of CELLS) {
+      if (!board[i]) continue;
+      const candidate = bit(board[i]);
+      for (const u of UNIT_INDEX[i]) {
+        if (masks[u] & candidate) duplicate = true;
+        masks[u] |= candidate;
+      }
+    }
+    return {masks, duplicate};
+  }
+
+  function candidates(board) {
+    const {masks, duplicate} = masksFor(board);
+    const masksByCell = Uint16Array.from(CELLS, i => {
+      const [r, c, b] = UNIT_INDEX[i];
+      return board[i] ? 0 : FULL & ~(masks[r] | masks[c] | masks[b]);
+    });
+    return {c: masksByCell, duplicate};
+  }
+
+  function shuffle(items, random) {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  }
+
+  // Minimum-remaining-values search. An exhausted node budget can never certify uniqueness.
+  function search(input, limit = 2, random = null, budget = 50000) {
+    const board = Uint8Array.from(input);
+    const {masks, duplicate} = masksFor(board);
+    if (duplicate) return {count: 0, solution: null, exhausted: false};
+    const blanks = CELLS.filter(i => !board[i]);
+    let count = 0;
+    let solution = null;
+    let nodes = 0;
+    let exhausted = false;
+
+    function visit(depth) {
+      if (++nodes > budget) {
+        exhausted = true;
+        return;
+      }
+      if (depth === blanks.length) {
+        count++;
+        if (!solution) solution = Array.from(board);
+        return;
+      }
+      let best = -1;
+      let options = 0;
+      let fewest = 10;
+      for (let k = depth; k < blanks.length; k++) {
+        const [r, c, b] = UNIT_INDEX[blanks[k]];
+        const available = FULL & ~(masks[r] | masks[c] | masks[b]);
+        const size = SIZE[available];
+        if (!size) return;
+        if (size < fewest) {
+          [best, options, fewest] = [k, available, size];
+          if (size === 1) break;
+        }
+      }
+      [blanks[depth], blanks[best]] = [blanks[best], blanks[depth]];
+      const i = blanks[depth];
+      const members = UNIT_INDEX[i];
+      const order = digitsIn(options);
+      if (random) shuffle(order, random);
+      for (const n of order) {
+        const mask = bit(n);
+        board[i] = n;
+        for (const u of members) masks[u] |= mask;
+        visit(depth + 1);
+        for (const u of members) masks[u] ^= mask;
+        if (count >= limit || exhausted) break;
+      }
+      board[i] = 0;
+      [blanks[depth], blanks[best]] = [blanks[best], blanks[depth]];
+    }
+    visit(0);
+    return {count, solution, exhausted};
+  }
+
+  function pattern(key, cells, units, digits, reason, removal = [], placement = null) {
+    return {key, cells, units, digits, reason, removal, placement};
+  }
+
+  function nakedSingle(c) {
+    const i = c.findIndex(mask => SIZE[mask] === 1);
+    if (i < 0) return null;
+    const n = digit(c[i]);
+    return pattern('nakedSingle', [i], UNIT_INDEX[i], [n],
+      '同じ行・列・ブロックの数字を候補から除くと、このマスに入る候補は1つだけです。', [], [i, n]);
+  }
+
+  function hiddenSingle(c) {
+    for (let u = 0; u < UNITS.length; u++) {
+      for (const n of DIGITS) {
+        const spots = UNITS[u].filter(i => c[i] & bit(n));
+        if (spots.length === 1) {
+          return pattern('hiddenSingle', spots, [u], [n],
+            `${unitName(u)}では、この数字を置ける空きマスがここだけです。`, [], [spots[0], n]);
+        }
+      }
+    }
+    return null;
+  }
+
+  function locked(c) {
+    for (let u = 0; u < UNITS.length; u++) {
+      for (const n of DIGITS) {
+        const mask = bit(n);
+        const spots = UNITS[u].filter(i => c[i] & mask);
+        if (spots.length < 2) continue;
+        const otherUnits = u < 18 ? [18 + BOX[spots[0]]] : [ROW[spots[0]], 9 + COL[spots[0]]];
+        for (const v of otherUnits) {
+          if (!spots.every(i => UNIT_INDEX[i].includes(v))) continue;
+          const out = UNITS[v].filter(i => !UNIT_INDEX[i].includes(u) && (c[i] & mask));
+          if (out.length) return pattern('locked', spots, [u, v], [n],
+            `${unitName(u)}で ${n} が入る位置は、すべて${unitName(v)}との交差部分です。${unitName(v)}の交差部分以外から ${n} を外せます。`,
+            out.map(i => [i, mask]));
+        }
+      }
+    }
+    return null;
+  }
+
+  function combinations(items, size, check) {
+    const selected = [];
+    function choose(start) {
+      if (selected.length === size) return check(selected);
+      for (let i = start; i <= items.length - (size - selected.length); i++) {
+        selected.push(items[i]);
+        const found = choose(i + 1);
+        selected.pop();
+        if (found) return found;
+      }
+      return null;
+    }
+    return choose(0);
+  }
+
+  function subset(c, size, hidden) {
+    const key = hidden ? (size === 2 ? 'hiddenPair' : 'hiddenTriple') : (size === 2 ? 'nakedPair' : 'nakedTriple');
+    for (let u = 0; u < UNITS.length; u++) {
+      const blanks = UNITS[u].filter(i => c[i]);
+      if (blanks.length <= size) continue;
+      const choices = hidden
+        ? DIGITS.filter(n => {
+          const count = blanks.filter(i => c[i] & bit(n)).length;
+          return count >= 2 && count <= size;
+        })
+        : blanks.filter(i => SIZE[c[i]] <= size);
+      const found = combinations(choices, size, selected => {
+        let cells;
+        let mask;
+        if (hidden) {
+          mask = selected.reduce((acc, n) => acc | bit(n), 0);
+          cells = blanks.filter(i => c[i] & mask);
+          if (cells.length !== size) return null;
+        } else {
+          cells = [...selected];
+          mask = cells.reduce((acc, i) => acc | c[i], 0);
+          if (SIZE[mask] !== size) return null;
+        }
+        const affected = hidden ? cells : blanks.filter(i => !cells.includes(i));
+        const out = affected.map(i => [i, c[i] & (hidden ? ~mask : mask)]).filter(([, remove]) => remove);
+        if (!out.length) return null;
+        const nums = digitsIn(mask);
+        const reason = hidden
+          ? `${unitName(u)}で ${nums.join('・')} が入る場所は、印の付いた${size}マスに限られます。その${size}マスはこれらの数字で埋まります。`
+          : `${unitName(u)}の印の付いた${size}マスは、候補が合計${size}種類（${nums.join('・')}）です。この数字はその${size}マスで使い切ります。`;
+        return pattern(key, cells, [u], nums, reason, out);
+      });
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function fish(c, size) {
+    for (const transposed of [false, true]) {
+      const base = transposed ? COL : ROW;
+      const cover = transposed ? ROW : COL;
+      const offset = transposed ? 9 : 0;
+      for (const n of DIGITS) {
+        const mask = bit(n);
+        const lines = DIGITS.map(j => UNITS[offset + j - 1].reduce((acc, i) => acc | ((c[i] & mask) ? 1 << cover[i] : 0), 0));
+        const choices = DIGITS.map(d => d - 1).filter(j => SIZE[lines[j]] >= 2 && SIZE[lines[j]] <= size);
+        const found = combinations(choices, size, selected => {
+          const across = selected.reduce((acc, j) => acc | lines[j], 0);
+          if (SIZE[across] !== size) return null;
+          const cross = CELLS.filter(i => (across & (1 << cover[i])) && (c[i] & mask));
+          const out = cross.filter(i => !selected.includes(base[i]));
+          if (!out.length) return null;
+          const spots = cross.filter(i => selected.includes(base[i]));
+          const units = [...selected.map(j => offset + j), ...digitsIn(across).map(j => 9 - offset + j - 1)];
+          const baseName = transposed ? '列' : '行';
+          const coverName = transposed ? '行' : '列';
+          return pattern(size === 2 ? 'xWing' : 'swordfish', spots, units, [n],
+            `印の付いた${size}${baseName}では、${n} を置ける位置が同じ${size}${coverName}に限られます。それらの${coverName}では、${n} を印の${baseName}だけで使い切ります。`,
+            out.map(i => [i, mask]));
+        });
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  function xyWing(c) {
+    for (const pivot of CELLS) {
+      if (SIZE[c[pivot]] !== 2) continue;
+      const wings = PEERS[pivot].filter(i => SIZE[c[i]] === 2 && SIZE[c[i] & c[pivot]] === 1);
+      for (let a = 0; a < wings.length; a++) {
+        for (let b = a + 1; b < wings.length; b++) {
+          const left = wings[a];
+          const right = wings[b];
+          if ((c[left] & c[pivot]) === (c[right] & c[pivot])) continue;
+          const z = c[left] & c[right];
+          if (!z) continue;
+          const out = PEERS[left].filter(i => SEES[right][i] && (c[i] & z));
+          if (!out.length) continue;
+          const units = UNIT_INDEX[pivot].filter(u => UNIT_INDEX[left].includes(u) || UNIT_INDEX[right].includes(u));
+          const [x, y] = digitsIn(c[pivot]);
+          const n = digit(z);
+          return pattern('xyWing', [pivot, left, right], units, [x, y, n],
+            `軸の ${coord(pivot)} が ${x} と ${y} のどちらでも、枝の ${coord(left)} か ${coord(right)} の一方が ${n} になります。それぞれの枝と行・列・ブロックのいずれかを共有するマスから ${n} を外せます。`,
+            out.map(i => [i, z]));
+        }
+      }
+    }
+    return null;
+  }
+
+  // Literal indices are (cell * 9 + digit - 1) * 2 + truth value.
+  // A true candidate rules out its weak-link neighbours. A false candidate
+  // forces its strong-link partner if their group has exactly two options.
+  function chain(c) {
+    const literals = 81 * 9 * 2;
+    const graph = Array.from({length: literals}, () => []);
+    const starts = [];
+    const link = (group) => {
+      for (const a of group) {
+        for (const b of group) {
+          if (a !== b) graph[a + 1].push(b);
+        }
+      }
+      if (group.length === 2) {
+        const [a, b] = group;
+        graph[a].push(b + 1);
+        graph[b].push(a + 1);
+      }
+    };
+    const literal = (i, n) => (i * 9 + n - 1) * 2;
+    for (const i of CELLS) {
+      if (!c[i]) continue;
+      const group = digitsIn(c[i]).map(n => literal(i, n));
+      starts.push(...group);
+      link(group);
+    }
+    for (const unit of UNITS) {
+      for (const n of DIGITS) link(unit.filter(i => c[i] & bit(n)).map(i => literal(i, n)));
+    }
+
+    const seen = new Uint16Array(literals);
+    const parent = new Int16Array(literals);
+    const depth = new Uint8Array(literals);
+    const queue = new Int16Array(literals);
+    let stamp = 0;
+    for (const end of starts) {
+      // First look for a contradiction under the assumption that a candidate is true.
+      const begin = end + 1;
+      stamp++;
+      let tail = 1;
+      queue[0] = begin;
+      seen[begin] = stamp;
+      depth[begin] = 0;
+      for (let head = 0; head < tail; head++) {
+        const from = queue[head];
+        if (depth[from] >= 9) continue;
+        for (const next of graph[from]) {
+          if (next === end) {
+            const path = [end];
+            for (let at = from; at !== begin; at = parent[at]) path.push(at);
+            path.push(begin);
+            path.reverse();
+            const steps = path.map(at => [Math.floor(at / 18), Math.floor(at / 2) % 9 + 1, Boolean(at & 1)]);
+            const spots = [...new Set(steps.map(([i]) => i))];
+            const units = new Set();
+            for (let k = 1; k < steps.length; k++) {
+              const [a, n] = steps[k - 1];
+              const [b, m] = steps[k];
+              if (a !== b && n === m) {
+                UNIT_INDEX[a].filter(u => UNIT_INDEX[b].includes(u)).forEach(u => units.add(u));
+              }
+            }
+            const i = Math.floor(end / 18);
+            const n = Math.floor(end / 2) % 9 + 1;
+            const proof = steps.map(([cell, num, yes]) => `${coord(cell)}の${num}${yes ? '成立' : '不成立'}`).join(' → ');
+            return pattern('chain', spots, [...units], [...new Set(steps.map(([, num]) => num))],
+              `同じマスや同じ組では、競合する候補の一方が成立すると他方は不成立です。また候補が2つに限られる場合、一方が不成立なら他方が成立します。この関係をつなぐと、仮定した候補自身が不成立になります。〔${proof}〕`,
+              [[i, bit(n)]]);
+          }
+          if (seen[next] === stamp) continue;
+          seen[next] = stamp;
+          parent[next] = from;
+          depth[next] = depth[from] + 1;
+          queue[tail++] = next;
+        }
+      }
+    }
+    return null;
+  }
+
+  const finders = [
+    ['nakedSingle', nakedSingle], ['hiddenSingle', hiddenSingle], ['locked', locked],
+    ['nakedPair', c => subset(c, 2, false)], ['hiddenPair', c => subset(c, 2, true)],
+    ['nakedTriple', c => subset(c, 3, false)], ['hiddenTriple', c => subset(c, 3, true)],
+    ['xWing', c => fish(c, 2)], ['xyWing', xyWing], ['swordfish', c => fish(c, 3)], ['chain', chain]
+  ];
+
+  function next(c, maxLevel = 3) {
+    for (const [key, find] of finders) {
+      if (techniques[key][1] > maxLevel) break;
+      const step = find(c);
+      if (step) return step;
+    }
+    return null;
+  }
+
+  function applyStep(board, c, step) {
+    if (step.placement) {
+      const [i, n] = step.placement;
+      board[i] = n;
+      c[i] = 0;
+      for (const j of PEERS[i]) c[j] &= ~bit(n);
+    }
+    for (const [i, mask] of step.removal) c[i] &= ~mask;
+  }
+
+  function contradiction(board, c) {
+    for (const unit of UNITS) {
+      let union = 0;
+      for (const i of unit) {
+        if (!board[i] && !c[i]) return true;
+        union |= board[i] ? bit(board[i]) : c[i];
+      }
+      if (union !== FULL) return true;
+    }
+    return false;
+  }
+
+  function rate(input, maxLevel = 3, trace = false) {
+    const board = Array.from(input);
+    const {c, duplicate} = candidates(board);
+    const steps = [];
+    const counts = {};
+    let level = 0;
+    let score = 0;
+    let remaining = board.filter(n => !n).length;
+    if (duplicate) return {solved: false, level, score, counts, steps, board};
+    while (remaining && !contradiction(board, c)) {
+      const step = next(c, maxLevel);
+      if (!step) break;
+      if (trace) steps.push(step);
+      const [, tier, weight] = techniques[step.key];
+      counts[step.key] = (counts[step.key] || 0) + 1;
+      level = Math.max(level, tier);
+      score += weight;
+      applyStep(board, c, step);
+      if (step.placement) remaining--;
+    }
+    return {solved: remaining === 0, level, score, counts, steps, board};
+  }
+
+  // Each yield lets a non-Worker caller yield between removals. Clue counts
+  // guide the search only; acceptance depends on proof and technique score.
+  function* generate(target, options = {}) {
+    const {random = Math.random, maxMs = LIMIT_MS, maxAttempts = LIMIT_ATTEMPTS} = options;
+    const started = performance.now();
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (performance.now() - started >= maxMs) break;
+      const {solution} = search(new Uint8Array(81), 1, random);
+      if (!solution) continue;
+      const givens = [...solution];
+      const order = shuffle([...CELLS], random);
+      const evaluateAt = target === 0 ? 31 + Math.floor(random() * 9) : 37;
+      let clues = 81;
+      for (const i of order) {
+        if (performance.now() - started >= maxMs) return null;
+        const old = givens[i];
+        givens[i] = 0;
+        const {count, exhausted} = search(givens);
+        if (count !== 1 || exhausted) {
+          givens[i] = old;
+          yield attempt;
+          continue;
+        }
+        clues--;
+        if (clues <= evaluateAt) {
+          const rating = rate(givens, target);
+          if (rating.solved && rating.level === target && rating.score >= MIN_SCORE[target]) {
+            const {level, score, counts} = rating;
+            return {givens, solution, level, score, counts, attempt, ms: performance.now() - started};
+          }
+        }
+        yield attempt;
+      }
+    }
+    return null;
+  }
+
+  return {
+    CELLS, DIGITS, ROW, COL, BOX, UNITS, UNIT_INDEX, PEERS, LEVELS, MIN_SCORE, LIMIT_MS, LIMIT_ATTEMPTS,
+    bit, digitsIn, coord, unitName, techniques, candidates, search, finders, next, contradiction, applyStep, rate, generate
+  };
+}
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const E = createSudokuEngine();
+  const $ = id => document.getElementById(id);
+  const storageKey = 'solo-sudoku.v1';
+  const defaults = {
+    theme: 'system', input: 'cell', mode: 'unlimited', prune: true,
+    row: true, col: true, box: true, equal: true, duplicate: true, wrong: true
+  };
+  const modeLabels = {unlimited: 'Unlimited', three: '3 Mistakes', none: 'No Check', mixed: '途中変更あり'};
+  const levelDescriptions = ['基本のシングル', '候補の固まり・ペア', '隠れペア・トリプル・X-Wing', 'XY-Wing・Swordfish・チェーン'];
+  const states = ['playing', 'paused', 'lost', 'won'];
+  const validModes = ['unlimited', 'three', 'none'];
+  const made = (tag, className, text) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const button = (text, handler, primary = false) => {
+    const el = made('button', primary ? 'button primary' : 'button', text);
+    el.type = 'button';
+    el.addEventListener('click', handler);
+    return el;
+  };
+  const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  const isGrid = (a, max) => Array.isArray(a) && a.length === 81 && a.every(n => isInt(n, 0, max));
+  const counter = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  const announce = text => { $('announcement').textContent = text; };
+  let storageWarning = '';
+  let lastSaved = null;
+  let prefs = {...defaults};
+  let records = [];
+  let game = null;
+
+  function validPatch(entry, givens) {
+    return Array.isArray(entry) && entry.length > 0 && entry.every(change =>
+      Array.isArray(change) && (change.length === 3 || (change.length === 4 && isInt(change[3], 0, 1)))
+      && isInt(change[0], 0, 80) && !givens[change[0]]
+      && isInt(change[1], 0, 9) && isInt(change[2], 0, 511));
+  }
+
+  function readStorage() {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      lastSaved = raw;
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data?.version !== 1) throw new Error('version');
+      for (const [key, defaultValue] of Object.entries(defaults)) {
+        const value = data.prefs?.[key];
+        if (typeof defaultValue === 'boolean' && typeof value === 'boolean') prefs[key] = value;
+      }
+      if (['system', 'light', 'dark'].includes(data.prefs?.theme)) prefs.theme = data.prefs.theme;
+      if (['cell', 'digit'].includes(data.prefs?.input)) prefs.input = data.prefs.input;
+      if (validModes.includes(data.prefs?.mode)) prefs.mode = data.prefs.mode;
+      if (Array.isArray(data.records)) records = data.records.filter(r =>
+        typeof r?.id === 'string' && isInt(r.level, 0, 3) && (validModes.includes(r.mode) || r.mode === 'mixed')
+        && ['active', 'abandoned', 'won', 'lost'].includes(r.outcome));
+
+      const saved = data.game;
+      if (!saved) return;
+      if (!(typeof saved.id === 'string' && isInt(saved.level, 0, 3) && validModes.includes(saved.initialMode)
+        && validModes.includes(saved.mode) && states.includes(saved.status)
+        && isGrid(saved.givens, 9) && isGrid(saved.solution, 9) && isGrid(saved.board, 9) && isGrid(saved.memo, 511)
+        && saved.solution.every((n, i) => n && (!saved.givens[i] || (n === saved.givens[i] && n === saved.board[i])))
+        && !E.candidates(saved.solution).duplicate)) {
+        throw new Error('game');
+      }
+      const verified = E.search(saved.givens);
+      if (verified.exhausted || verified.count !== 1 || !verified.solution.every((n, i) => n === saved.solution[i])) {
+        throw new Error('solution');
+      }
+      game = {
+        ...saved,
+        touched: isGrid(saved.touched, 1) ? saved.touched : Array(81).fill(0),
+        history: Array.isArray(saved.history) ? saved.history.filter(entry => validPatch(entry, saved.givens)) : [],
+        time: counter(saved.time), mistakes: counter(saved.mistakes), hints: counter(saved.hints),
+        notes: Boolean(saved.notes), autoUsed: Boolean(saved.autoUsed),
+        changed: Boolean(saved.changed || saved.mode !== saved.initialMode),
+        everUnchecked: Boolean(saved.everUnchecked || saved.initialMode === 'none' || saved.mode === 'none'),
+        cell: isInt(saved.cell, 0, 80) ? saved.cell : -1,
+        armed: isInt(saved.armed, 1, 9) ? saved.armed : 0
+      };
+    } catch {
+      storageWarning = '以前のゲームを読み込めませんでした。新しくプレイを開始できます。';
+    }
+  }
+  readStorage();
+
+  let screen = 'game';
+  let startedAt = null;
+  let pageActive = true;
+  let generation = null;
+  let generationError = null;
+  let hint = null;
+  let proof = [];
+  let statsLevel = game?.level ?? 0;
+
+  function elapsed() {
+    return game ? Math.round(game.time + (startedAt === null ? 0 : performance.now() - startedAt)) : 0;
+  }
+
+  function formatTime(ms) {
+    const total = Math.floor(counter(ms) / 1000);
+    const sec = String(total % 60).padStart(2, '0');
+    const min = String(Math.floor(total / 60) % 60).padStart(2, '0');
+    return total >= 3600 ? `${Math.floor(total / 3600)}:${min}:${sec}` : `${min}:${sec}`;
+  }
+
+  function save() {
+    let warning = storageWarning;
+    try {
+      if (localStorage.getItem(storageKey) !== lastSaved) {
+        warning = '別のタブで保存データが更新されました。このタブの続きは保存されません。再読み込みで最新のデータを開けます。';
+      } else {
+        const current = game ? {...game, time: elapsed()} : null;
+        const snapshot = JSON.stringify({version: 1, prefs, records, game: current});
+        localStorage.setItem(storageKey, snapshot);
+        lastSaved = snapshot;
+      }
+    } catch {
+      warning = '自動保存が使えません。この画面では引き続きプレイできます。';
+    }
+    $('storage-notice').textContent = warning;
+    $('storage-notice').hidden = !warning;
+  }
+
+  function syncClock() {
+    const running = pageActive && !document.hidden && screen === 'game' && game?.status === 'playing'
+      && !generation && generationError === null && !document.querySelector('dialog[open]');
+    if (!running && startedAt !== null) {
+      game.time = elapsed();
+      startedAt = null;
+    } else if (running && startedAt === null) {
+      startedAt = performance.now();
+    }
+    $('clock').textContent = formatTime(elapsed());
+  }
+
+  function addRecord() {
+    const record = {
+      id: game.id, level: game.level, mode: game.changed ? 'mixed' : game.initialMode,
+      initialMode: game.initialMode, lastMode: game.mode, date: game.date,
+      outcome: game.status === 'won' || game.status === 'lost' ? game.status : 'active',
+      time: elapsed(), mistakes: game.mistakes, everUnchecked: game.everUnchecked,
+      hints: game.hints, autoUsed: game.autoUsed
+    };
+    const i = records.findIndex(item => item.id === record.id);
+    if (i < 0) records.push(record);
+    else records[i] = record;
+    return record;
+  }
+
+  function leavePrevious() {
+    if (!game) return;
+    const previous = addRecord();
+    if (previous.outcome === 'active') previous.outcome = 'abandoned';
+    startedAt = null;
+  }
+
+  function startGame(puzzle) {
+    leavePrevious();
+    game = {
+      id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      date: Date.now(), level: puzzle.level, givens: [...puzzle.givens], solution: [...puzzle.solution],
+      board: [...puzzle.givens], memo: Array(81).fill(0), touched: Array(81).fill(0), history: [],
+      initialMode: prefs.mode, mode: prefs.mode, changed: false, everUnchecked: prefs.mode === 'none',
+      status: 'playing', time: 0, mistakes: 0, hints: 0, autoUsed: false,
+      cell: -1, armed: 0, notes: false
+    };
+    statsLevel = game.level;
+    screen = 'game';
+    resetHint();
+    addRecord();
+    syncClock();
+    save();
+    render();
+    announce(`${E.LEVELS[game.level]} の問題を開始しました。`);
+  }
+
+  function launch(level) {
+    if (generation) return;
+    screen = 'game';
+    generationError = null;
+    const job = {level, worker: null, workerUrl: null, timeout: 0, attempt: 1, fallback: false};
+    generation = job;
+    resetHint();
+    syncClock();
+    render();
+    $('overlay-title').focus({preventScroll: true});
+
+    function cleanupWorker() {
+      job.worker?.terminate();
+      if (job.workerUrl) URL.revokeObjectURL(job.workerUrl);
+      job.workerUrl = null;
+    }
+
+    function dispose() {
+      cleanupWorker();
+      clearTimeout(job.timeout);
+    }
+    job.dispose = dispose;
+
+    function finish(puzzle) {
+      if (generation !== job) return;
+      dispose();
+      generation = null;
+      if (puzzle) {
+        startGame(puzzle);
+        $('page-title').focus({preventScroll: true});
+        return;
+      }
+      generationError = level;
+      render();
+      $('overlay-title').focus({preventScroll: true});
+      announce('指定の難易度の問題を生成できませんでした。');
+    }
+
+    const started = performance.now();
+    job.timeout = setTimeout(() => finish(null), E.LIMIT_MS + 500);
+    function fallback() {
+      if (generation !== job || job.fallback) return;
+      job.fallback = true;
+      cleanupWorker();
+      const maxMs = Math.max(0, E.LIMIT_MS - (performance.now() - started));
+      const iterator = E.generate(level, {maxMs});
+      function slice() {
+        if (generation !== job) return;
+        const until = performance.now() + 6;
+        do {
+          const next = iterator.next();
+          if (next.done) {
+            finish(next.value);
+            return;
+          }
+          job.attempt = next.value;
+        } while (performance.now() < until);
+        $('overlay-text').textContent = `唯一解と解法を確認中（試行 ${job.attempt}）`;
+        setTimeout(slice, 0);
+      }
+      setTimeout(slice, 0);
+    }
+
+    try {
+      const source = `${createSudokuEngine.toString()}
+        const engine = createSudokuEngine();
+        self.onmessage = ({data: level}) => {
+          const generator = engine.generate(level);
+          let last = performance.now();
+          for (;;) {
+            const step = generator.next();
+            if (step.done) { postMessage({puzzle: step.value}); return; }
+            if (performance.now() - last > 160) {
+              postMessage({attempt: step.value});
+              last = performance.now();
+            }
+          }
+        };`;
+      job.workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
+      job.worker = new Worker(job.workerUrl);
+      job.worker.onmessage = ({data}) => {
+        if (generation !== job) return;
+        if (data.attempt) {
+          job.attempt = data.attempt;
+          $('overlay-text').textContent = `唯一解と解法を確認中（試行 ${job.attempt}）`;
+        } else {
+          finish(data.puzzle);
+        }
+      };
+      job.worker.onerror = event => {
+        event.preventDefault();
+        fallback();
+      };
+      job.worker.postMessage(level);
+    } catch {
+      fallback();
+    }
+  }
+
+  function goBackFromGeneration() {
+    generation?.dispose();
+    generation = null;
+    generationError = null;
+    if (!game) screen = 'home';
+    syncClock();
+    render();
+    (game ? $('new-game') : $('home-new')).focus({preventScroll: true});
+  }
+
+  function controlsReady() {
+    return screen === 'game' && game?.status === 'playing' && !generation && generationError === null
+      && !document.querySelector('dialog[open]');
+  }
+
+  function paintStatus() {
+    const level = generation?.level ?? generationError ?? game?.level;
+    $('level').textContent = E.LEVELS[level] ?? '—';
+    $('mistake-wrap').hidden = !game || game.mode === 'none' || Boolean(generation) || generationError !== null;
+    if (game) $('mistakes').textContent = game.mode === 'three' ? `${game.mistakes} / 3` : String(game.mistakes);
+    const timer = $('timer');
+    timer.disabled = !game || !['playing', 'paused'].includes(game.status) || Boolean(generation) || generationError !== null;
+    const paused = game?.status === 'paused';
+    $('clock-icon').setAttribute('href', paused ? '#icon-play' : '#icon-pause');
+    timer.setAttribute('aria-label', paused ? '再開' : '一時停止');
+    $('clock').textContent = formatTime(elapsed());
+  }
+
+  function statusOverlay() {
+    if (generation) return [
+      `${E.LEVELS[generation.level]} を生成中`,
+      `唯一解と解法を確認中（試行 ${generation.attempt}）`,
+      [button('キャンセル', goBackFromGeneration)]
+    ];
+    if (generationError !== null) {
+      const level = generationError;
+      return ['生成できませんでした', `${E.LEVELS[level]} の問題が上限内に見つかりませんでした。`,
+        [button('戻る', goBackFromGeneration), button('再試行', () => launch(level), true)]];
+    }
+    if (!game) return ['数独を始める', '難易度を選んで新しい問題を始めます。', [button('New Game', openNew, true)]];
+    if (game.status === 'paused') return ['一時停止中', '再開すると盤面が表示されます。', [button('再開', togglePause, true)]];
+    if (game.status === 'lost' || game.status === 'won') {
+      return [
+        game.status === 'won' ? 'クリア！' : 'ゲーム終了',
+        game.status === 'won' ? `${formatTime(elapsed())} · ヒント ${game.hints}回` : 'ミスが3回に達しました。',
+        [button('同じ問題に再挑戦', () => startGame(game)), button('New Game', openNew, true)]
+      ];
+    }
+    return null;
+  }
+
+  const gridCells = [];
+  for (let r = 0; r < 9; r++) {
+    const row = made('div', 'row');
+    row.setAttribute('role', 'row');
+    for (let col = 0; col < 9; col++) {
+      const i = r * 9 + col;
+      const el = button('', () => tapCell(i));
+      el.className = 'cell';
+      el.setAttribute('role', 'gridcell');
+      el.tabIndex = -1;
+      const value = made('span', 'value');
+      const pencils = made('span', 'pencils');
+      pencils.setAttribute('aria-hidden', 'true');
+      const marks = E.DIGITS.map(n => made('span', 'absent', String(n)));
+      pencils.append(...marks);
+      el.append(value, pencils);
+      row.append(el);
+      gridCells.push({el, value, pencils, marks});
+    }
+    $('board').append(row);
+  }
+
+  const keys = E.DIGITS.map(n => {
+    const el = button('', () => pressDigit(n));
+    el.className = 'number';
+    const count = made('small');
+    el.append(made('span', '', String(n)), count);
+    $('keypad').append(el);
+    return {el, count};
+  });
+  const levelButtons = E.LEVELS.map((level, i) => {
+    const el = button(level, () => {
+      $('new-dialog').close();
+      launch(i);
+    });
+    el.append(made('span', '', levelDescriptions[i]));
+    $('level-options').append(el);
+    const statsTab = button(level, () => {
+      statsLevel = i;
+      renderStats();
+    });
+    $('stats-tabs').append(statsTab);
+    return statsTab;
+  });
+
+  function countDigits() {
+    const entered = Array(10).fill(0);
+    const correct = Array(10).fill(0);
+    if (game) {
+      game.board.forEach((n, i) => {
+        if (!n) return;
+        entered[n]++;
+        if (game.mode !== 'none' && game.solution[i] === n) correct[n]++;
+      });
+    }
+    return {entered, correct};
+  }
+
+  function digitComplete(n, counts = countDigits()) {
+    return game?.mode !== 'none' && counts.correct[n] === 9;
+  }
+
+  function renderPad(enabled) {
+    const counts = countDigits();
+    keys.forEach(({el, count}, i) => {
+      const n = i + 1;
+      const finished = digitComplete(n, counts);
+      const remaining = Math.max(0, 9 - counts.entered[n]);
+      count.textContent = game ? (finished ? '✓' : String(remaining)) : '';
+      count.hidden = !enabled;
+      el.classList.toggle('finished', finished);
+      el.disabled = !enabled || (finished && !game.notes);
+      if (prefs.input === 'digit') el.setAttribute('aria-pressed', String(game?.armed === n));
+      else el.removeAttribute('aria-pressed');
+      el.setAttribute('aria-label', enabled ? `${n}、${finished ? '配置済み' : `残り${remaining}個`}` : String(n));
+    });
+  }
+
+  function renderBoard() {
+    const selected = game.cell;
+    const targetDigit = prefs.input === 'digit' ? game.armed : game.board[selected];
+    const step = hint?.step;
+    const hintUnits = step ? new Set(step.units.flatMap(u => E.UNITS[u])) : new Set();
+    const showResult = hint?.stage === 3;
+    const removals = showResult && step ? new Map(step.removal) : new Map();
+    gridCells.forEach(({el, value, pencils, marks}, i) => {
+      const n = game.board[i];
+      const given = Boolean(game.givens[i]);
+      const chosen = selected === i;
+      const wrong = Boolean(n && !given && game.mode !== 'none' && prefs.wrong && n !== game.solution[i]);
+      const duplicate = Boolean(n && prefs.duplicate && E.PEERS[i].some(j => game.board[j] === n));
+      const peer = selected >= 0 && ((prefs.row && E.ROW[i] === E.ROW[selected])
+        || (prefs.col && E.COL[i] === E.COL[selected]) || (prefs.box && E.BOX[i] === E.BOX[selected]));
+      const match = prefs.equal && n && targetDigit === n;
+      const source = Boolean(step?.cells.includes(i));
+      const result = removals.has(i) || (showResult && step?.placement?.[0] === i);
+      const classes = ['cell'];
+      for (const [name, active] of Object.entries({
+        given, peer, match, selected: chosen, error: wrong, duplicate,
+        'hint-unit': hintUnits.has(i), 'hint-source': source, 'hint-result': result
+      })) if (active) classes.push(name);
+      el.className = classes.join(' ');
+      el.tabIndex = chosen || (selected < 0 && i === 0) ? 0 : -1;
+      el.setAttribute('aria-selected', String(chosen));
+      el.setAttribute('aria-readonly', String(given));
+      value.textContent = n ? String(n) : '';
+      pencils.hidden = Boolean(n);
+      const overlayMemo = hint?.stage >= 2 && source ? hint.c[i] : 0;
+      const removed = removals.get(i) || 0;
+      const answer = showResult && step?.placement?.[0] === i ? E.bit(step.placement[1]) : 0;
+      const visible = game.memo[i] | overlayMemo | removed | answer;
+      for (const d of E.DIGITS) {
+        const mask = E.bit(d);
+        const emphasize = ((overlayMemo & mask) && step.digits.includes(d)) || (answer & mask);
+        marks[d - 1].className = !(visible & mask) ? 'absent'
+          : (removed & mask) ? 'elimination' : emphasize ? 'clue' : '';
+      }
+      const memoText = visible && !n ? `、候補 ${E.digitsIn(visible).join('、')}` : '';
+      el.setAttribute('aria-label', `${E.coord(i)}、${n || '空欄'}${given ? '、初期数字' : ''}${wrong ? '、誤入力' : ''}${duplicate ? '、重複' : ''}${memoText}${source ? '、ヒント対象' : ''}`);
+    });
+  }
+
+  function renderStats() {
+    levelButtons.forEach((el, i) => el.setAttribute('aria-pressed', String(i === statsLevel)));
+    const filter = $('stats-mode').value;
+    const subset = records.filter(r => r.level === statsLevel && (filter === 'all' || r.mode === filter));
+    const wins = subset.filter(r => r.outcome === 'won');
+    const times = wins.map(r => counter(r.time));
+    const best = times.reduce((min, time) => Math.min(min, time), Infinity);
+    const values = [
+      ['プレイ回数', String(subset.length)], ['クリア回数', String(wins.length)],
+      ['クリア率', subset.length ? `${(100 * wins.length / subset.length).toFixed(1)}%` : '—'],
+      ['ベストタイム', wins.length ? formatTime(best) : '—'],
+      ['平均クリアタイム', wins.length ? formatTime(Math.round(times.reduce((sum, time) => sum + time, 0) / times.length)) : '—'],
+      ['ミスなしクリア', String(wins.filter(r => !r.everUnchecked && r.mistakes === 0).length)],
+      ['ヒントなしクリア', String(wins.filter(r => r.hints === 0).length)]
+    ];
+    $('stats-list').replaceChildren(...values.map(([name, value]) => {
+      const row = made('div');
+      row.append(made('dt', '', name), made('dd', '', value));
+      return row;
+    }));
+    const outcome = {active: '進行中', abandoned: '中断', won: 'クリア', lost: 'ゲーム終了'};
+    const items = subset.slice(-6).reverse().map(r => made('li', '',
+      `${outcome[r.outcome]} · ${modeLabels[r.mode]} · ヒント ${counter(r.hints)}回 · Auto Notes ${r.autoUsed ? '使用' : '未使用'}`));
+    $('recent-records').replaceChildren(...(items.length ? items : [made('li', '', 'この条件の記録はありません。')]));
+  }
+
+  function render() {
+    document.documentElement.dataset.theme = prefs.theme;
+    const inGame = screen === 'game';
+    $('game-screen').hidden = !inGame;
+    $('home-screen').hidden = inGame;
+    $('back').disabled = !inGame || Boolean(generation);
+    $('settings').disabled = Boolean(generation);
+    $('resume').hidden = !game;
+    if (!inGame) {
+      $('resume').textContent = game && ['won', 'lost'].includes(game.status) ? '前回の結果を見る' : 'ゲームに戻る';
+      renderStats();
+      return;
+    }
+    paintStatus();
+    const active = Boolean(game?.status === 'playing' && !generation && generationError === null);
+    const overlay = statusOverlay();
+    $('board').hidden = Boolean(overlay);
+    $('board-overlay').hidden = !overlay;
+    if (overlay) {
+      $('overlay-title').textContent = overlay[0];
+      $('overlay-text').textContent = overlay[1];
+      $('overlay-actions').replaceChildren(...overlay[2]);
+    } else if (game) {
+      renderBoard();
+    }
+
+    const selected = game?.cell;
+    $('undo').disabled = !active || !game.history.length;
+    $('erase').disabled = !active || selected < 0 || Boolean(game.givens[selected])
+      || !(game.board[selected] || game.memo[selected]);
+    $('notes').disabled = !active;
+    $('notes').setAttribute('aria-pressed', String(Boolean(game?.notes)));
+    $('notes-status').textContent = game?.notes ? 'ON' : 'OFF';
+    $('notes-status').classList.toggle('on', Boolean(game?.notes));
+    $('hint').disabled = !active;
+    $('auto-notes').disabled = !active;
+    $('new-game').disabled = Boolean(generation);
+    renderPad(active);
+    renderHint(active);
+  }
+
+  function resetHint() {
+    hint = null;
+    proof = [];
+  }
+
+  function changeBoard(mutator, numberChange = false) {
+    const previous = game.board.map((n, i) => [i, n, game.memo[i], game.touched[i]]);
+    mutator();
+    const changes = previous.filter(([i, oldValue, oldMemo, oldTouched]) =>
+      game.board[i] !== oldValue || game.memo[i] !== oldMemo || game.touched[i] !== oldTouched);
+    if (changes.length) game.history.push(changes);
+    if (numberChange) resetHint();
+  }
+
+  function finishGame(status) {
+    game.status = status;
+    syncClock();
+    addRecord();
+    resetHint();
+  }
+
+  function put(i, n) {
+    if (!controlsReady() || i < 0 || game.givens[i]) return;
+    if (game.notes) {
+      if (game.board[i]) return;
+      changeBoard(() => {
+        game.memo[i] ^= E.bit(n);
+        game.touched[i] = 1;
+      });
+    } else {
+      if (game.board[i] === n) return;
+      const checked = game.mode !== 'none';
+      const correct = checked && game.solution[i] === n;
+      changeBoard(() => {
+        game.board[i] = n;
+        if (correct && prefs.prune) {
+          for (const peer of E.PEERS[i]) game.memo[peer] &= ~E.bit(n);
+        }
+      }, true);
+      if (checked && !correct) {
+        game.mistakes++;
+        announce(`ミス ${game.mistakes}回`);
+      }
+      if (game.mode === 'three' && game.mistakes >= 3) finishGame('lost');
+      else if (game.board.every(Boolean) && !E.candidates(game.board).duplicate) finishGame('won');
+    }
+    addRecord();
+    save();
+    render();
+    if (['won', 'lost'].includes(game.status)) $('overlay-title').focus({preventScroll: true});
+  }
+
+  function tapCell(i) {
+    if (!controlsReady()) return;
+    game.cell = i;
+    if (prefs.input === 'digit' && game.armed && (game.notes || !digitComplete(game.armed))) put(i, game.armed);
+    save();
+    render();
+  }
+
+  function pressDigit(n, fromKeyboard = false) {
+    if (!controlsReady() || (!game.notes && digitComplete(n))) return;
+    if (prefs.input === 'digit') {
+      game.armed = !fromKeyboard && game.armed === n ? 0 : n;
+      if (fromKeyboard && game.cell >= 0) put(game.cell, n);
+    } else {
+      if (game.cell < 0) {
+        announce('先にマスを選んでください。');
+        return;
+      }
+      put(game.cell, n);
+    }
+    save();
+    render();
+  }
+
+  function erase() {
+    if (!controlsReady() || game.cell < 0 || game.givens[game.cell]) return;
+    const i = game.cell;
+    const numberChange = Boolean(game.board[i]);
+    changeBoard(() => {
+      if (numberChange) game.board[i] = 0;
+      else {
+        game.memo[i] = 0;
+        game.touched[i] = 1;
+      }
+    }, numberChange);
+    save();
+    render();
+  }
+
+  function undo() {
+    if (!controlsReady() || !game.history.length) return;
+    const changes = game.history.pop();
+    if (changes.some(([i, prev]) => game.board[i] !== prev)) resetHint();
+    for (const [i, prev, memo, touched = 0] of changes) {
+      game.board[i] = prev;
+      game.memo[i] = memo;
+      game.touched[i] = touched;
+    }
+    game.cell = changes.length === 1 ? changes[0][0] : game.cell;
+    save();
+    render();
+    announce('操作を取り消しました。');
+  }
+
+  function toggleNotes() {
+    if (!controlsReady()) return;
+    game.notes = !game.notes;
+    save();
+    render();
+    announce(game.notes ? 'メモ入力をオンにしました。' : 'メモ入力をオフにしました。');
+  }
+
+  function autoNotes() {
+    if (!controlsReady()) return;
+    const {c} = E.candidates(game.board);
+    const altered = E.CELLS.some(i => !game.board[i] && (game.memo[i] || game.touched[i]) && game.memo[i] !== c[i]);
+    function fill() {
+      changeBoard(() => {
+        for (const i of E.CELLS) {
+          if (game.board[i]) continue;
+          game.memo[i] = c[i];
+          game.touched[i] = 0;
+        }
+      });
+      game.autoUsed = true;
+      addRecord();
+      save();
+      render();
+      announce('空欄すべての候補を記入しました。');
+    }
+    if (altered) confirmAction('メモを上書きしますか？', '空欄の既存メモを盤面から再計算します。1回の Undo で元に戻せます。', '上書きする', fill);
+    else fill();
+  }
+
+  function togglePause() {
+    if (!game || generation || generationError !== null || !['playing', 'paused'].includes(game.status)) return;
+    game.status = game.status === 'paused' ? 'playing' : 'paused';
+    syncClock();
+    save();
+    render();
+    (game.status === 'paused' ? $('overlay-actions').firstElementChild : $('timer')).focus({preventScroll: true});
+  }
+
+  function goHome() {
+    if (generation) return;
+    generationError = null;
+    screen = 'home';
+    syncClock();
+    if (game) {
+      statsLevel = game.level;
+      addRecord();
+    }
+    save();
+    render();
+    $('page-title').focus({preventScroll: true});
+  }
+
+  function resume() {
+    screen = 'game';
+    syncClock();
+    render();
+    $('page-title').focus({preventScroll: true});
+  }
+
+  // Hints use the entered board only. Proof carries forward explicitly viewed
+  // candidate eliminations within the current numeric board state.
+  function requestHint() {
+    if (!controlsReady()) return;
+    const {c, duplicate} = E.candidates(game.board);
+    const existence = !duplicate && E.search(game.board, 1);
+    let message = '';
+    let step = null;
+    if (duplicate || (!existence.exhausted && !existence.count)) {
+      message = '現在の入力では数独のルールを満たす完成盤面がありません。重複や直近の入力を見直してください。';
+    } else if (existence.exhausted) {
+      message = '盤面の確認が上限に達しました。入力を見直してから、もう一度試してください。';
+    } else {
+      for (const deduction of proof) {
+        for (const [i, mask] of deduction.removal) c[i] &= ~mask;
+      }
+      step = E.next(c);
+      if (!step) message = '実装済みの解法では次の推論が見つかりませんでした。より高度な解法が必要な可能性があります。';
+    }
+    if (step) {
+      game.hints++;
+      addRecord();
+      save();
+    }
+    hint = {step, c, message, stage: 1};
+    render();
+    $('hint-title').focus({preventScroll: true});
+    const panel = $('hint-panel');
+    if (panel.getBoundingClientRect().bottom > window.innerHeight) panel.scrollIntoView({block: 'nearest'});
+  }
+
+  function renderHint(active) {
+    const panel = $('hint-panel');
+    const expanded = active && Boolean(hint);
+    $('hint').setAttribute('aria-expanded', String(expanded));
+    panel.hidden = !expanded;
+    if (!expanded) return;
+    const {step, stage, message} = hint;
+    const title = made('h2', '', step ? E.techniques[step.key][0] : '盤面のヒント');
+    title.id = 'hint-title';
+    title.tabIndex = -1;
+    const content = [title];
+    if (step) {
+      const locations = step.cells.map(E.coord).join('・');
+      const groups = step.units.map(E.unitName).join('・');
+      content.push(made('p', 'meta', `注目マス　${locations}${groups ? ` ／ 関連範囲　${groups}` : ''}`));
+      if (stage >= 2) content.push(made('p', '', `候補　${step.digits.join('・')}。 ${step.reason}`));
+      if (stage === 3) {
+        if (step.placement) {
+          const [i, n] = step.placement;
+          content.push(made('p', '', `${E.coord(i)} に ${n} を入力します。`));
+        } else {
+          const targets = step.removal.map(([i, mask]) => `${E.coord(i)}の ${E.digitsIn(mask).join('・')}`);
+          content.push(made('p', '', `候補から外します。 ${targets.join('、')}`));
+        }
+      }
+    } else {
+      content.push(made('p', '', message));
+    }
+    const actions = made('div', 'choice');
+    actions.append(button('閉じる', () => {
+      hint = null;
+      render();
+      $('hint').focus();
+    }));
+    if (step && stage < 3) {
+      actions.append(button(stage === 1 ? '根拠を見る' : '次の操作を見る', () => {
+        hint.stage++;
+        render();
+        $('hint-title').focus();
+      }, true));
+    } else if (step?.removal.length) {
+      actions.append(button('次の推論', () => {
+        proof.push(step);
+        requestHint();
+      }, true));
+    }
+    content.push(actions);
+    panel.replaceChildren(...content);
+  }
+
+  function openNew() {
+    if (generation) return;
+    $('new-intro').textContent = game && ['playing', 'paused'].includes(game.status)
+      ? '新しい問題の生成に成功すると、現在のプレイは終了します。'
+      : '選んだ難易度で問題を生成します。';
+    $('new-dialog').showModal();
+    syncClock();
+  }
+
+  function openSettings() {
+    $('input-pref').value = prefs.input;
+    $('mistake-pref').value = game && ['playing', 'paused'].includes(game.status) ? game.mode : prefs.mode;
+    $('theme-pref').value = prefs.theme;
+    document.querySelectorAll('[data-pref]').forEach(el => { el.checked = prefs[el.dataset.pref]; });
+    $('settings-dialog').showModal();
+    syncClock();
+  }
+
+  function confirmAction(title, text, yes, callback) {
+    const dialog = $('confirm-dialog');
+    $('confirm-title').textContent = title;
+    $('confirm-text').textContent = text;
+    $('confirm-yes').textContent = yes;
+    dialog.returnValue = '';
+    dialog.addEventListener('close', () => {
+      if (dialog.returnValue === 'yes') callback();
+      syncClock();
+      save();
+    }, {once: true});
+    dialog.showModal();
+    syncClock();
+  }
+
+  function changePreference(key, value) {
+    prefs[key] = value;
+    if (key === 'input' && game) game.armed = 0;
+    if (key === 'mode' && game && ['playing', 'paused'].includes(game.status) && game.mode !== value) {
+      game.mode = value;
+      game.changed = true;
+      game.everUnchecked ||= value === 'none';
+      if (value === 'three' && game.mistakes >= 3) finishGame('lost');
+      addRecord();
+    }
+    save();
+    render();
+  }
+
+  $('back').addEventListener('click', goHome);
+  $('resume').addEventListener('click', resume);
+  $('settings').addEventListener('click', openSettings);
+  $('new-game').addEventListener('click', openNew);
+  $('home-new').addEventListener('click', openNew);
+  $('timer').addEventListener('click', togglePause);
+  $('undo').addEventListener('click', undo);
+  $('erase').addEventListener('click', erase);
+  $('notes').addEventListener('click', toggleNotes);
+  $('hint').addEventListener('click', () => {
+    if (hint) {
+      hint = null;
+      render();
+    } else requestHint();
+  });
+  $('auto-notes').addEventListener('click', autoNotes);
+  $('stats-mode').addEventListener('change', renderStats);
+  for (const [id, key] of [['input-pref', 'input'], ['theme-pref', 'theme'], ['mistake-pref', 'mode']]) {
+    $(id).addEventListener('change', event => changePreference(key, event.target.value));
+  }
+  document.querySelectorAll('[data-pref]').forEach(el => {
+    el.addEventListener('change', () => changePreference(el.dataset.pref, el.checked));
+  });
+  for (const id of ['new-dialog', 'settings-dialog']) {
+    $(id).addEventListener('close', () => {
+      syncClock();
+      save();
+    });
+  }
+
+  document.addEventListener('keydown', event => {
+    if (!controlsReady() || event.altKey || event.isComposing
+      || event.target.matches?.('input, select, textarea, [contenteditable]')) return;
+    const key = event.key;
+    if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      undo();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) return;
+    const moves = {ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0]};
+    if (Object.hasOwn(moves, key)) {
+      const [dr, dc] = moves[key];
+      const current = game.cell;
+      const clamp = n => Math.max(0, Math.min(8, n));
+      game.cell = current < 0 ? 0 : clamp(E.ROW[current] + dr) * 9 + clamp(E.COL[current] + dc);
+      save();
+      render();
+      gridCells[game.cell].el.focus({preventScroll: true});
+    } else if (/^[1-9]$/.test(key)) {
+      if (game.cell < 0) game.cell = gridCells.findIndex(({el}) => el === document.activeElement);
+      pressDigit(Number(key), true);
+    } else if (key === 'Backspace' || key === 'Delete') erase();
+    else if (key.toLowerCase() === 'n' && !event.repeat) toggleNotes();
+    else return;
+    event.preventDefault();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    syncClock();
+    save();
+  });
+  window.addEventListener('pagehide', () => {
+    pageActive = false;
+    syncClock();
+    save();
+  });
+  window.addEventListener('pageshow', () => {
+    pageActive = true;
+    syncClock();
+  });
+  setInterval(() => {
+    if (startedAt !== null) $('clock').textContent = formatTime(elapsed());
+  }, 250);
+  setInterval(() => { if (startedAt !== null) save(); }, 5000);
+
+  if (storageWarning) {
+    $('storage-notice').textContent = storageWarning;
+    $('storage-notice').hidden = false;
+  }
+  syncClock();
+  render();
+  if (!game) launch(0);
+})();
+</script>
+<script>
+(() => {
+  const status = document.getElementById('pwa-status');
+  if (!window.isSecureContext || !/^https?:$/.test(location.protocol)
+      || !('serviceWorker' in navigator)) {
+    status.textContent = 'オフライン起動を設定するには、Safariなどで配信先のHTTPS URLを開いてください。';
+    return;
+  }
+
+  const workers = navigator.serviceWorker;
+  const scriptURL = new URL('./sw.js', location.href);
+  let watchedWorker;
+
+  function showStatus() {
+    const controller = workers.controller;
+    if (controller?.scriptURL !== scriptURL.href) return;
+    if (controller.state === 'activated') {
+      status.textContent = 'オフライン起動の準備ができました。';
+    } else if (controller !== watchedWorker) {
+      watchedWorker = controller;
+      controller.addEventListener('statechange', showStatus);
+    }
+  }
+
+  workers.addEventListener('controllerchange', showStatus);
+  showStatus();
+  workers.register(scriptURL.href, {scope: './', updateViaCache: 'none'}).then(registration => {
+    function watchInstallation() {
+      const pending = registration.installing;
+      if (!pending) return;
+      pending.addEventListener('statechange', () => {
+        if (pending.state === 'redundant' && !registration.active) {
+          status.textContent = 'オフライン起動の準備ができませんでした。オンラインで開き直してください。';
+        }
+      });
+    }
+
+    registration.addEventListener('updatefound', watchInstallation);
+    watchInstallation();
+    showStatus();
+
+    // Cached navigations still check for new releases when the app opens.
+    registration.update().catch(() => {});
+    window.addEventListener('online', () => registration.update().catch(() => {}));
+  }).catch(() => {
+    if (workers.controller?.scriptURL !== scriptURL.href) {
+      status.textContent = 'オフライン起動の準備ができませんでした。オンラインで開き直してください。';
+    }
+  });
+})();
+</script>
+</body>
+</html>
